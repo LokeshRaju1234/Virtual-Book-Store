@@ -1,5 +1,6 @@
 package com.virtualstore.virtualbookstore.service;
 
+import com.virtualstore.virtualbookstore.exception.EmailAlreadyExistsException;
 import com.virtualstore.virtualbookstore.model.Role;
 import com.virtualstore.virtualbookstore.model.User;
 import com.virtualstore.virtualbookstore.repository.UserRepo;
@@ -26,7 +27,7 @@ public class AuthService {
     {
         if(repo.existsByEmail(email))
         {
-            throw new RuntimeException("Email already exists");
+            throw new EmailAlreadyExistsException("Email already exists");
         }
 
         User user = User.builder()

@@ -3,6 +3,7 @@ package com.virtualstore.virtualbookstore.controller;
 import com.virtualstore.virtualbookstore.dto.LoginRequest;
 import com.virtualstore.virtualbookstore.dto.RegisterRequest;
 import com.virtualstore.virtualbookstore.model.User;
+import com.virtualstore.virtualbookstore.security.JwtUtil;
 import com.virtualstore.virtualbookstore.service.AuthService;
 import org.apache.coyote.Response;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,14 +13,20 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
 
     @Autowired
-   public  AuthService service;
+    public  AuthService service;
+
 
     private final AuthenticationManager authenticationManager;
+
+    @Autowired
+    private JwtUtil jwtUtil;
 
     public AuthController(AuthService service, AuthenticationManager authenticationManager) {
         this.service = service;
@@ -39,13 +46,15 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<String> login(@RequestBody LoginRequest request)
+    public ResponseEntity<?> login(@RequestBody LoginRequest request)
     {
+        System.out.println("LOGIN API HIT");
         authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(
                 request.getEmail(),
                 request.getPassword()
                 ));
-
-        return ResponseEntity.ok("login Successful");
+        String token = jwtUtil.generateToken(request.getEmail());
+        return ResponseEntity.ok(Map.of("token ",token)
+        );
     }
 }
