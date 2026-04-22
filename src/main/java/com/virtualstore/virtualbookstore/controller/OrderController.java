@@ -1,5 +1,6 @@
 package com.virtualstore.virtualbookstore.controller;
 
+import com.virtualstore.virtualbookstore.dto.OrderResponse;
 import com.virtualstore.virtualbookstore.model.Order;
 import com.virtualstore.virtualbookstore.model.User;
 import com.virtualstore.virtualbookstore.service.OrderService;
@@ -19,7 +20,7 @@ public class OrderController {
     }
 
     @PostMapping("/checkout")
-    public ResponseEntity<Order> checkout(
+    public ResponseEntity<OrderResponse> checkout(
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
 
         User user = userPrincipal.getUser();

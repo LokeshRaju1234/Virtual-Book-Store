@@ -67,7 +67,8 @@ public class BookController {
         }
 
     @GetMapping("/category")
-    public ResponseEntity<List<Book>> filterBooks(@RequestParam String category) {
+    public ResponseEntity<List<Book>> filterBooks(@RequestParam String category)
+    {
         return ResponseEntity.ok(service.searchByCategory(category));
     }
 

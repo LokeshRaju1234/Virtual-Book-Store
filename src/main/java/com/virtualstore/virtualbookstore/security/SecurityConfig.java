@@ -39,8 +39,19 @@ private JwtFilter jwtFilter;
     {
       return  http
                 .csrf(AbstractHttpConfigurer::disable)
+              .cors(cors -> {})
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/auth/**").permitAll()
+                        .requestMatchers("/auth/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+
+                                "/v3/api-docs/**",
+                                "/v3/api-docs",
+
+                                "/swagger-resources/**",
+                                "/swagger-resources",
+
+                                "/webjars/**").permitAll()
                         .anyRequest().authenticated())
               .httpBasic(AbstractHttpConfigurer::disable)
               .formLogin(AbstractHttpConfigurer::disable)

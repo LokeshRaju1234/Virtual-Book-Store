@@ -1,5 +1,7 @@
 package com.virtualstore.virtualbookstore.service;
 
+import com.virtualstore.virtualbookstore.dto.OrderItemResponse;
+import com.virtualstore.virtualbookstore.dto.OrderResponse;
 import com.virtualstore.virtualbookstore.model.*;
 import com.virtualstore.virtualbookstore.repository.BookRepository;
 import com.virtualstore.virtualbookstore.repository.CartRepository;
@@ -37,7 +39,7 @@ public class OrderService {
         this.bookRepository = bookRepository;
     }
 
-    public Order checkOut(User user)
+    public OrderResponse checkOut(User user)
     {
         Cart cart = cartRepository.findByUser(user)
                 .orElseThrow(() -> new RuntimeException("Cart Not found"));
@@ -90,6 +92,22 @@ public class OrderService {
         //Set order reference
         for (OrderItem item : orderItems) {
             item.setOrder(order);
+
+            //we are setting this because we need to know that this item
+            // belongs to which which order
+            //Before setting:
+            //OrderItem
+            //book = Java Book
+            //qty = 2
+            //price = 500
+            //order = null ❌
+
+            //After setting:
+            //OrderItem
+            //book = Java Book
+            //qty = 2
+            //price = 500
+            //order = Order#101 ✅
         }
 
         //Save Order
@@ -99,6 +117,21 @@ public class OrderService {
         cart.getItems().clear();
         cartRepository.save(cart);
 
-        return savedOrder;
+        //covert to dto for clean response
+        List<OrderItemResponse> itemresponses = savedOrder.getItems()
+                .stream()
+                .map(item -> OrderItemResponse.builder()
+                        .title(item.getBook().getTitle())
+                        .quantity(item.getQuantity())
+                        .price(item.getPrice())
+                        .build())
+                .toList();
+
+        return OrderResponse.builder()
+                .orderId(savedOrder.getId())
+                .status(savedOrder.getStatus())
+                .totalMoney(savedOrder.getTotalAmount())
+                .items(itemresponses)
+                .build();
     }
 }
