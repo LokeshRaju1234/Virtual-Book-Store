@@ -33,3 +33,6 @@ build/
 .vscode/
 
 .env
+
+virtualStore_backup.dump
+
