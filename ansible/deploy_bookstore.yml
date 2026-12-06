@@ -1,0 +1,114 @@
+---
+- name: Build and deploy Virtual Book Store on Windows using Docker Compose
+  hosts: windows
+  gather_facts: false
+
+  vars:
+    # Set these values in inventory.yml or override with --extra-vars.
+    app_directory: 'C:\Users\YOUR_WINDOWS_USER\path\to\Virtual-Book-Store'
+    maven_executable: 'C:\apache-maven-3.9.11\bin\mvn.cmd'
+    docker_image: 'virtual-bookstore:1.0'
+    api_url: 'http://localhost:9090/v3/api-docs'
+    postgres_container: 'bookstore_db'
+
+  tasks:
+    - name: Verify application directory
+      ansible.windows.win_stat:
+        path: "{{ app_directory }}"
+      register: app_dir
+
+    - name: Stop if application directory is missing
+      ansible.builtin.assert:
+        that:
+          - app_dir.stat.exists
+          - app_dir.stat.isdir
+        fail_msg: "Application directory was not found: {{ app_directory }}"
+
+    - name: Verify Docker Compose file
+      ansible.windows.win_stat:
+        path: "{{ app_directory }}\\docker-compose.yml"
+      register: compose_file
+
+    - name: Verify environment file
+      ansible.windows.win_stat:
+        path: "{{ app_directory }}\\.env"
+      register: env_file
+
+    - name: Ensure required deployment files exist
+      ansible.builtin.assert:
+        that:
+          - compose_file.stat.exists
+          - env_file.stat.exists
+        fail_msg: "docker-compose.yml or .env is missing from the application directory."
+
+    - name: Build Spring Boot application with Maven
+      ansible.windows.win_command: >
+        "{{ maven_executable }}" clean package -DskipTests
+      args:
+        chdir: "{{ app_directory }}"
+
+    - name: Verify generated application JAR
+      ansible.windows.win_find:
+        paths: "{{ app_directory }}\\target"
+        patterns:
+          - "*.jar"
+        file_type: file
+      register: jar_files
+
+    - name: Ensure a JAR file was generated
+      ansible.builtin.assert:
+        that:
+          - jar_files.matched | int > 0
+        fail_msg: "No JAR file was generated in the target directory."
+
+    - name: Verify Docker Engine is available
+      ansible.windows.win_command: docker info
+      changed_when: false
+
+    - name: Check PostgreSQL container before deployment
+      ansible.windows.win_command: docker inspect --format "{{ '{{' }}.State.Health.Status{{ '}}' }}" {{ postgres_container }}
+      register: postgres_health
+      changed_when: false
+
+    - name: Ensure PostgreSQL container is healthy
+      ansible.builtin.assert:
+        that:
+          - postgres_health.stdout | trim == "healthy"
+        fail_msg: "PostgreSQL container is not healthy: {{ postgres_health.stdout | default('no status') }}"
+
+    - name: Capture PostgreSQL container ID before deployment
+      ansible.windows.win_command: docker inspect --format "{{ '{{' }}.Id{{ '}}' }}" {{ postgres_container }}
+      register: postgres_id_before
+      changed_when: false
+
+    - name: Build application Docker image
+      ansible.windows.win_command: docker build --pull=false --tag {{ docker_image }} .
+      args:
+        chdir: "{{ app_directory }}"
+
+    - name: Deploy application service without recreating database
+      ansible.windows.win_command: docker compose up -d --no-deps app
+      args:
+        chdir: "{{ app_directory }}"
+
+    - name: Verify OpenAPI endpoint returns HTTP 200
+      ansible.windows.win_uri:
+        url: "{{ api_url }}"
+        method: GET
+        status_code: 200
+        return_content: false
+      register: api_check
+      retries: 12
+      delay: 5
+      until: api_check.status_code == 200
+
+    - name: Capture PostgreSQL container ID after deployment
+      ansible.windows.win_command: docker inspect --format "{{ '{{' }}.Id{{ '}}' }}" {{ postgres_container }}
+      register: postgres_id_after
+      changed_when: false
+
+    - name: Confirm PostgreSQL container was preserved
+      ansible.builtin.assert:
+        that:
+          - postgres_id_before.stdout | trim == postgres_id_after.stdout | trim
+        fail_msg: "PostgreSQL container ID changed during application deployment."

@@ -1,0 +1,15 @@
+---
+all:
+  children:
+    windows:
+      hosts:
+        windows_host:
+          ansible_host: 192.168.56.1
+          ansible_connection: winrm
+          ansible_port: 5985
+          ansible_winrm_transport: ntlm
+          ansible_winrm_scheme: http
+          ansible_user: loki6
+          # Supply the password securely with Ansible Vault or --ask-pass.
+          app_directory: 'C:\Users\loki6\Downloads\to\Virtual-Book-Store'
+          maven_executable: 'C:\apache-maven-3.9.11\bin\mvn.cmd'
